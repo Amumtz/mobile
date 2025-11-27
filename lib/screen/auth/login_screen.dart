@@ -5,6 +5,7 @@ import '../../widgets/auth_icon.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 import '../beranda/beranda_screen.dart';
+import '../../local/shared_preferences_service.dart'; // Tambahkan ini
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -28,8 +29,13 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = false);
 
     if (result['access_token'] != null) {
-      // Login berhasil
-      // Simpan token jika perlu
+      // Simpan token ke SharedPreferences
+      await SharedPreferencesService.setToken(result['access_token']);
+      // (Opsional) Simpan data user jika ada
+      if (result['user'] != null) {
+        await SharedPreferencesService.setUserData(result['user']);
+      }
+      // Navigasi ke Beranda
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const Beranda()),
@@ -40,9 +46,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -71,7 +77,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Pakai custom text field
                 CustomTextField(
                   controller: _emailController,
                   hint: "Email",
@@ -126,9 +131,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     onPressed: _isLoading ? null : _login,
-                    child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text("Login"),
+                    child:
+                        _isLoading
+                            ? const CircularProgressIndicator(
+                              color: Colors.white,
+                            )
+                            : const Text("Login"),
                   ),
                 ),
 
@@ -162,7 +170,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const SignUpPage()),
+                          MaterialPageRoute(
+                            builder: (context) => const SignUpPage(),
+                          ),
                         );
                       },
                       child: const Text(

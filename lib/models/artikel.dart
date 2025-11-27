@@ -38,6 +38,10 @@ class Artikel {
           [],
     );
   }
+
+  get imageUrl => null;
+
+  get updatedAt => null;
 }
 
 class ArtikelImage {

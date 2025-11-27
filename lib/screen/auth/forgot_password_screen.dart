@@ -20,7 +20,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
     );
   }
 
@@ -42,14 +48,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
     setState(() => _isLoading = false);
     if (result['success'] == true) {
-      // Berhasil reset password, kembali ke login
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password berhasil direset!')),
-      );
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
-      );
+      _showSuccess('Password berhasil direset!');
+      Future.delayed(const Duration(seconds: 2), () {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+        );
+      });
     } else {
       _showError(result['message'] ?? 'Reset password gagal.');
     }
@@ -67,10 +72,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             child: IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white, size: 30),
               onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                );
+                Navigator.pop(context);
               },
             ),
           ),
@@ -92,18 +94,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   children: [
                     const Text(
                       "Forgot Password",
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
                     ),
                     const SizedBox(height: 24),
-
                     CustomTextField(
                       controller: _emailController,
                       hint: "Email",
                       icon: Icons.email_outlined,
                     ),
-
                     const SizedBox(height: 18),
-
                     CustomTextField(
                       controller: _passwordController,
                       hint: "Password Baru",
@@ -117,7 +120,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       },
                     ),
                     const SizedBox(height: 18),
-
                     CustomTextField(
                       controller: _confirmController,
                       hint: "Konfirmasi Password",
@@ -130,7 +132,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         });
                       },
                     ),
-
                     const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
@@ -144,9 +145,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ),
                         ),
                         onPressed: _isLoading ? null : _resetPassword,
-                        child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text("Submit"),
+                        child:
+                            _isLoading
+                                ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                                : const Text("Submit"),
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -158,5 +162,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ],
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
   }
 }

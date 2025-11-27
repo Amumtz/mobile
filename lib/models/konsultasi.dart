@@ -24,7 +24,7 @@ class Konsultasi {
     this.createdAt,
     this.updatedAt,
     this.psikolog,
-    this.klien,
+    this.klien, required String namaPsikolog,
   });
 
   factory Konsultasi.fromJson(Map<String, dynamic> json) {
@@ -40,9 +40,11 @@ class Konsultasi {
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
       psikolog: json['psikolog'] is Map ? json['psikolog'] : null,
-      klien: json['klien'] is Map ? json['klien'] : null,
+      klien: json['klien'] is Map ? json['klien'] : null, namaPsikolog: '',
     );
   }
+
+  get namaPsikolog => null;
 
   Map<String, dynamic> toJson() {
     return {
