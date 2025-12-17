@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'booking_jadwal.dart';
 import 'konsultasi.dart';
-import '../../models/psikolog.dart';
+import '../../model/psikolog.dart';
 
 class DetailPsikolog extends StatefulWidget {
   final Psychologist psychologist;
@@ -28,8 +28,8 @@ class _DetailPsikologState extends State<DetailPsikolog> {
             floating: false,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
-              background: Image.network(
-                psychologist.imagePath,
+              background: Image.asset(
+                psychologist.imagePath, // Ubah dari network ke asset
                 fit: BoxFit.cover,
                 errorBuilder:
                     (context, error, stackTrace) => Container(

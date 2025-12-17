@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:camera/camera.dart';
-import '../../models/psikolog.dart';
+import '../../model/psikolog.dart';
 
 class ConsultationScreen extends StatefulWidget {
   final Psychologist psychologist;

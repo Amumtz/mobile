@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:harmonease/screen/beranda/beranda_screen.dart';
-import 'package:harmonease/screen/tesKesehatan/detailTes.dart';
+import '../../screen/beranda/beranda_screen.dart';
+import '../../screen/tesKesehatan/detailTes.dart';
 
 class KategoriTesPage extends StatelessWidget {
   const KategoriTesPage({super.key});

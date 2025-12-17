@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
+import '../../service/authService.dart'; // Perbaiki import
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/auth_icon.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 import '../beranda/beranda_screen.dart';
-import '../../local/shared_preferences_service.dart'; // Tambahkan ini
+import '../../service/shared_preferences_service.dart'; // Perbaiki import
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -21,34 +21,77 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
 
   Future<void> _login() async {
+    // Validasi input
+    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
+      _showError("Email dan password wajib diisi!");
+      return;
+    }
+
     setState(() => _isLoading = true);
-    final result = await ApiService.login(
-      _emailController.text,
-      _passwordController.text,
+    
+    final result = await LocalAuthService.login(
+      email: _emailController.text,
+      password: _passwordController.text,
     );
+    
     setState(() => _isLoading = false);
 
-    if (result['access_token'] != null) {
+    // Periksa jika result null
+    if (result == null) {
+      _showError("Terjadi kesalahan. Silakan coba lagi.");
+      return;
+    }
+
+    // Periksa jika login berhasil
+    if (result['success'] == true && result['access_token'] != null) {
       // Simpan token ke SharedPreferences
-      await SharedPreferencesService.setToken(result['access_token']);
-      // (Opsional) Simpan data user jika ada
+      await SharedPreferencesService.setToken(result['access_token']!);
+      
+      // Simpan data user
       if (result['user'] != null) {
-        await SharedPreferencesService.setUserData(result['user']);
+        await SharedPreferencesService.setUserData(result['user']!);
+        
+        // Simpan data individual untuk akses cepat
+        if (result['user']['id'] != null) {
+          await SharedPreferencesService.setUserId(result['user']['id'] as int);
+        }
+        if (result['user']['email'] != null) {
+          await SharedPreferencesService.setEmail(result['user']['email'] as String);
+        }
+        if (result['user']['name'] != null) {
+          await SharedPreferencesService.setName(result['user']['name'] as String);
+        }
       }
+      
       // Navigasi ke Beranda
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const Beranda()),
       );
     } else {
+      // Tampilkan error message dari result
       _showError(result['message'] ?? 'Login gagal');
     }
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
@@ -131,12 +174,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     onPressed: _isLoading ? null : _login,
-                    child:
-                        _isLoading
-                            ? const CircularProgressIndicator(
-                              color: Colors.white,
-                            )
-                            : const Text("Login"),
+                    child: _isLoading
+                        ? const CircularProgressIndicator(
+                            color: Colors.white,
+                          )
+                        : const Text("Login"),
                   ),
                 ),
 
@@ -153,14 +195,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    AuthIcon("assets/images/logoX.png"),
-                    SizedBox(width: 20),
-                    AuthIcon("assets/images/logoGoogle.png"),
-                  ],
-                ),
+                // Row(
+                //   mainAxisAlignment: MainAxisAlignment.center,
+                //   children: const [
+                //     AuthIcon("assets/images/logoX.png"),
+                //     SizedBox(width: 20),
+                //     AuthIcon("assets/images/logoGoogle.png"),
+                //   ],
+                // ),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,

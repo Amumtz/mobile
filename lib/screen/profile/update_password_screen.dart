@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../service/shared_preferences_service.dart';
 
 class UpdatePasswordScreen extends StatefulWidget {
   const UpdatePasswordScreen({super.key});
@@ -15,7 +16,17 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
 
   String message = '';
   Color messageColor = Colors.red;
-  final String correctPassword = 'gallan28';
+  late final String? correctPassword;
+
+  @override
+  void initState() {
+    super.initState();
+    loadPassword();
+  }
+
+  Future<void> loadPassword() async {
+    correctPassword = await SharedPreferencesService.getPassword();
+  }
 
   void handleChangePassword() {
     String current = currentPasswordController.text;

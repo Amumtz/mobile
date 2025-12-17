@@ -1,26 +1,60 @@
+// file: lib/screen/artikel/artikelKategori.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:harmonease/models/artikel.dart'
-    as artikel_model; // Tambahkan alias
-import 'package:harmonease/services/api_service.dart';
 
+import '../../service/artikelService.dart';
+import '../../model/artikel.dart';
+import 'artikelView.dart';
 
-class ArtikelPage extends StatefulWidget {
-  const ArtikelPage({Key? key}) : super(key: key);
+class ArtikelKategoriPage extends StatefulWidget {
+  final String? category;
+
+  const ArtikelKategoriPage({Key? key, this.category}) : super(key: key);
 
   @override
-  _ArtikelPageState createState() => _ArtikelPageState();
+  _ArtikelKategoriPageState createState() => _ArtikelKategoriPageState();
 }
 
-class _ArtikelPageState extends State<ArtikelPage> {
-  late Future<List<artikel_model.Artikel>> artikelList; // Gunakan alias
+class _ArtikelKategoriPageState extends State<ArtikelKategoriPage> {
+  // CHANGED: initialize immediately
+  Future<List<Artikel>> artikelList = LocalArtikelService.getArticles();
+  bool _isLoading = false;
+  String _selectedCategory = 'Semua';
+
+  final List<String> categories = [
+    'Semua',
+    'Kesehatan Mental',
+    'Stres',
+    'Tidur',
+    'Resilience',
+    'Kecemasan',
+    'Meditasi',
+    'Psikologi',
+  ];
 
   @override
   void initState() {
     super.initState();
-    artikelList = ApiService.fetchArtikel();
+    _selectedCategory = widget.category ?? 'Semua';
+    _loadArticles();
+  }
+
+  Future<void> _loadArticles() async {
+    setState(() => _isLoading = true);
+    try {
+      if (_selectedCategory == 'Semua') {
+        artikelList = LocalArtikelService.getArticles();
+      } else {
+        artikelList = LocalArtikelService.getArticlesByCategory(
+          _selectedCategory,
+        );
+      }
+    } catch (e) {
+      print('Error loading articles: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -28,7 +62,7 @@ class _ArtikelPageState extends State<ArtikelPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Artikel',
+          'Artikel ${_selectedCategory != 'Semua' ? '- $_selectedCategory' : ''}',
           style: GoogleFonts.kanit(
             color: Colors.black,
             fontWeight: FontWeight.w600,
@@ -40,115 +74,145 @@ class _ArtikelPageState extends State<ArtikelPage> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          setState(() {
-            artikelList = ApiService.fetchArtikel();
-          });
-        },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Artikel Terbaru',
-                style: GoogleFonts.kanit(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(50),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SizedBox(
+              height: 40,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  final category = categories[index];
+                  final isSelected = category == _selectedCategory;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(category),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() {
+                            _selectedCategory = category;
+                          });
+                          _loadArticles();
+                        }
+                      },
+                      backgroundColor: Colors.white,
+                      selectedColor: const Color(0xFF7AD8FE),
+                      labelStyle: TextStyle(
+                        color: isSelected ? Colors.white : Colors.black,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color:
+                              isSelected
+                                  ? const Color(0xFF7AD8FE)
+                                  : Colors.grey[300]!,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 16),
-              _buildArtikelGrid(),
-            ],
+            ),
           ),
         ),
       ),
-    );
-  }
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await _loadArticles();
+        },
+        child:
+            _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : FutureBuilder<List<Artikel>>(
+                  future: artikelList,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
 
-  Widget _buildArtikelGrid() {
-    return FutureBuilder<List<artikel_model.Artikel>>(
-      // Gunakan alias
-      future: artikelList,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF7AD8FE)),
-          );
-        }
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              color: Colors.red,
+                              size: 48,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Error: ${snapshot.error}',
+                              style: GoogleFonts.kanit(color: Colors.red),
+                            ),
+                            ElevatedButton(
+                              onPressed: _loadArticles,
+                              child: const Text('Coba Lagi'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
 
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                const SizedBox(height: 16),
-                Text(
-                  'Error: ${snapshot.error}',
-                  style: GoogleFonts.kanit(color: Colors.red),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      artikelList = ApiService.fetchArtikel();
-                    });
+                    if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.article_outlined,
+                              color: Colors.grey,
+                              size: 48,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Tidak ada artikel tersedia',
+                              style: GoogleFonts.kanit(color: Colors.grey),
+                            ),
+                            ElevatedButton(
+                              onPressed: _loadArticles,
+                              child: const Text('Refresh'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return GridView.builder(
+                      padding: const EdgeInsets.all(16),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 16,
+                            crossAxisSpacing: 16,
+                            childAspectRatio: 0.8,
+                          ),
+                      itemCount: snapshot.data!.length,
+                      itemBuilder: (context, index) {
+                        final artikel = snapshot.data![index];
+                        return _buildArtikelCard(context, artikel);
+                      },
+                    );
                   },
-                  child: const Text('Coba Lagi'),
                 ),
-              ],
-            ),
-          );
-        }
-
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.article_outlined,
-                  color: Colors.grey,
-                  size: 48,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Tidak ada artikel tersedia',
-                  style: GoogleFonts.kanit(color: Colors.grey),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 16,
-            childAspectRatio: 0.8,
-          ),
-          itemCount: snapshot.data!.length,
-          itemBuilder: (context, index) {
-            final artikel = snapshot.data![index];
-            return _buildArtikelCard(artikel);
-          },
-        );
-      },
+      ),
     );
   }
 
-  Widget _buildArtikelCard(artikel_model.Artikel artikel) {
+  Widget _buildArtikelCard(BuildContext context, Artikel artikel) {
     return GestureDetector(
       onTap: () {
-        Navigator.pushNamed(
+        Navigator.push(
           context,
-          '/artikelView',
-          arguments: {'artikelId': artikel.id},
+          MaterialPageRoute(
+            builder: (context) => ArtikelView(artikelId: artikel.id),
+          ),
         );
       },
       child: Card(
@@ -161,31 +225,23 @@ class _ArtikelPageState extends State<ArtikelPage> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(12),
               ),
-              child:
-                  artikel.images.isNotEmpty
-                      ? CachedNetworkImage(
-                        imageUrl: artikel.images[0].path,
-                        height: 120,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        placeholder:
-                            (context, url) => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                        errorWidget:
-                            (context, url, error) => Image.asset(
-                              'assets/images/artikel (1).png',
-                              height: 120,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                      )
-                      : Image.asset(
-                        'assets/images/artikel (1).png',
-                        height: 120,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
+              child: Container(
+                height: 120,
+                width: double.infinity,
+                color: const Color(0xFF7AD8FE).withOpacity(0.1),
+                child:
+                    articleHasImage(artikel)
+                        ? Image.asset(
+                          artikel.images.first.path,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                        )
+                        : const Icon(
+                          Icons.article_outlined,
+                          size: 50,
+                          color: Color(0xFF7AD8FE),
+                        ),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(12),
@@ -210,6 +266,15 @@ class _ArtikelPageState extends State<ArtikelPage> {
                         color: Colors.grey[600],
                       ),
                     ),
+                  const SizedBox(height: 4),
+                  Text(
+                    artikel.category,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blue[700],
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -217,5 +282,9 @@ class _ArtikelPageState extends State<ArtikelPage> {
         ),
       ),
     );
+  }
+
+  bool articleHasImage(Artikel a) {
+    return a.images.isNotEmpty && a.images.first.path.isNotEmpty;
   }
 }

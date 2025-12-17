@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:harmonease/screen/tesKesehatan/resultTes.dart';
+import '../../screen/tesKesehatan/resultTes.dart';
 
 class TestQuestionFinishPage extends StatefulWidget {
   const TestQuestionFinishPage({super.key});

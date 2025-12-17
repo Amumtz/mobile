@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
+import '../../service/authService.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/auth_icon.dart';
 import 'login_screen.dart';
@@ -27,34 +27,36 @@ class _SignUpPageState extends State<SignUpPage> {
   }
 
   Future<void> _signUp() async {
-    if (_nameController.text.isEmpty ||
-        _emailController.text.isEmpty ||
-        _passwordController.text.isEmpty ||
-        _confirmController.text.isEmpty) {
-      _showError("Semua kolom wajib diisi!");
-      return;
-    }
-    if (_passwordController.text != _confirmController.text) {
-      _showError("Password dan konfirmasi tidak sama!");
-      return;
-    }
-    setState(() => _isLoading = true);
-    final result = await ApiService.signUp(
-      _nameController.text,
-      _emailController.text,
-      _passwordController.text,
-    );
-    setState(() => _isLoading = false);
-    if (result['success'] == true) {
-      // Berhasil daftar, langsung ke login/beranda
+    final result = await LocalAuthService.signUp(
+    name: _nameController.text,
+    email: _emailController.text,
+    password: _passwordController.text,
+  );
+  
+  setState(() => _isLoading = false);
+  
+  if (result['success'] == true) {
+    // Berhasil daftar, langsung ke login
+    _showSuccess("Registrasi berhasil! Silakan login.");
+    Future.delayed(const Duration(seconds: 1), () {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
-    } else {
-      _showError(result['message'] ?? 'Sign up gagal.');
-    }
+    });
+  } else {
+    _showError(result['message'] ?? 'Sign up gagal.');
   }
+}
+
+void _showSuccess(String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(message),
+      backgroundColor: Colors.green,
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {

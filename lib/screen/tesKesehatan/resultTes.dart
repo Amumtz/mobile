@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:harmonease/screen/tesKesehatan/viewKategoriTes.dart';
+import '../../screen/tesKesehatan/viewKategoriTes.dart';
 
 class TestResultPage extends StatelessWidget {
   const TestResultPage({super.key});

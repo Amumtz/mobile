@@ -1,7 +1,7 @@
-name: harmonease
+name: tubesppbl
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
-# pub.dev using flutter pub publish. This is preferred for private packages.
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
@@ -19,14 +19,14 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.7.0
+  sdk: ^3.7.2
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
-# consider running flutter pub upgrade --major-versions. Alternatively,
+# consider running `flutter pub upgrade --major-versions`. Alternatively,
 # dependencies can be manually updated by changing the version numbers below to
 # the latest version available on pub.dev. To see which dependencies have newer
-# versions available, run flutter pub outdated.
+# versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
     sdk: flutter
@@ -35,26 +35,19 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   font_awesome_flutter: ^10.8.0
-  google_fonts: ^6.2.1 # Atau versi terbaru yang tersedia
-  intl: ^0.18.1
-  video_player: ^2.8.0
-  chewie: ^1.4.0
-  webview_flutter: ^4.13.0
+  # video_player: ^2.8.0
+  video_player: ^2.7.2
+  chewie: ^1.5.1
+  # webview_flutter: ^4.13.0
   camera: ^0.10.5+9
-  http: ^1.2.1
-  audioplayers: ^6.3.0
+  intl: ^0.18.1
   just_audio: ^0.9.34
-  google_sign_in: ^6.3.0
   shared_preferences: ^2.2.2
-  cached_network_image: ^3.3.1
-  flutter_html: ^3.0.0-beta.2
-  timeago: ^3.6.1
-  shimmer: ^3.0.0
   sqflite: ^2.3.2
-  path: ^1.8.3
-  mockito: ^5.4.0
-  build_runner: ^2.4.0
-  sqflite_common_ffi: ^2.2.0
+  google_fonts: ^6.2.1
+  package_info_plus: ^8.0.0 
+  audioplayers: ^6.5.1
+
 
 dev_dependencies:
   flutter_test:
@@ -62,52 +55,59 @@ dev_dependencies:
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
-  # activated in the analysis_options.yaml file located at the root of your
+  # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
+
+  # The following line ensures that the Material Icons font is
+  # included with your application, so that you can use the icons in
+  # the material Icons class.
   uses-material-design: true
-  
+
   assets:
     - assets/images/
-    - assets/images/arrowRight.png
-    - assets/images/logoX.png
-    - assets/images/logoGoogle.png
-    - assets/images/kategori (1).png
-    - assets/images/kategori (2).png
-    - assets/images/kategori (3).png
-    - assets/images/kategori (4).png
-    - assets/images/kategori (5).png
-    - assets/images/kategori (6).png
-    - assets/images/kategori (7).png
-    - assets/images/artikel (1).png
-    - assets/images/artikel (3).png
-    - assets/images/artikel (4).png
-    - assets/images/artikel (5).png
-    - assets/images/artikel (6).png
-    - assets/images/artikel (8).png
-    # - assets/images/artikel_default.png
-    - assets/images/psikolog (1).jpeg
-    - assets/images/psikolog (2).jpeg
-    - assets/images/psikolog (3).jpeg
-    - assets/images/psikolog (4).jpeg
-    - assets/images/psikolog (5).jpeg
-    - assets/images/psikolog (6).jpeg
-    - assets/images/psikolog (7).jpeg
-    - assets/images/psikolog (8).jpeg
-    - assets/images/psikolog (9).jpeg
-    - assets/images/psikolog (10).jpeg
-    - assets/images/bannerPsikolog.png
-    - assets/images/iconpsikolog (1).png
-    - assets/images/iconpsikolog (2).png
-    - assets/images/iconpsikolog (3).png
-    - assets/images/iconpsikolog (4).png
+    - assets/audios/
+    - assets/videos/video.mp4
+    # - assets/images/arrowRight.png
+    # - assets/images/logoX.png
+    # - assets/images/logoGoogle.png
+    # - assets/images/kategori (1).png
+    # - assets/images/kategori (2).png
+    # - assets/images/kategori (3).png
+    # - assets/images/kategori (4).png
+    # - assets/images/kategori (5).png
+    # - assets/images/kategori (6).png
+    # - assets/images/kategori (7).png
+    # - assets/images/artikel (1).png
+    # - assets/images/artikel (3).png
+    # - assets/images/artikel (4).png
+    # - assets/images/artikel (5).png
+    # - assets/images/artikel (6).png
+    # - assets/images/artikel (8).png
+    # # - assets/images/artikel_default.png
+    # - assets/images/psikolog (1).jpeg
+    # - assets/images/psikolog (2).jpeg
+    # - assets/images/psikolog (3).jpeg
+    # - assets/images/psikolog (4).jpeg
+    # - assets/images/psikolog (5).jpeg
+    # - assets/images/psikolog (6).jpeg
+    # - assets/images/psikolog (7).jpeg
+    # - assets/images/psikolog (8).jpeg
+    # - assets/images/psikolog (9).jpeg
+    # - assets/images/psikolog (10).jpeg
+    # - assets/images/bannerPsikolog.png
+    # - assets/images/iconpsikolog (1).png
+    # - assets/images/iconpsikolog (2).png
+    # - assets/images/iconpsikolog (3).png
+    # - assets/images/iconpsikolog (4).png
 
   fonts:
     - family: Kanit

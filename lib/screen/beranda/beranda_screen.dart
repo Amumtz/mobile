@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:harmonease/screen/artikel/artikelView.dart';
-import 'package:harmonease/screen/artikel/recommendation_page.dart';
+import 'dart:convert';
+import '../../screen/artikel/artikelView.dart';
+import '../../screen/artikel/recommendation_page.dart';
 import '../konsultasi/daftarpsikolog.dart';
-import 'package:harmonease/screen/tesKesehatan/viewKategoriTes.dart';
-import '../artikel/artikelKategori.dart';
-import '../podcast/podcastKategori.dart';
+import '../../screen/tesKesehatan/viewKategoriTes.dart';
+import '../artikel/artikelHome.dart';
+import '../../screen/podcast/podcastKategori.dart';
 import '../video/videoKategori.dart';
 import '../meditasi/meditasi_home.dart';
 import '../../widgets/bottom_nav_bar.dart';
+import '../../../service/shared_preferences_service.dart';
+import 'notification_modal.dart';
 
 class Beranda extends StatefulWidget {
   const Beranda({super.key});
@@ -18,24 +21,105 @@ class Beranda extends StatefulWidget {
 }
 
 class _BerandaState extends State<Beranda> {
+  // ganti tipe list agar dapat menyimpan isRead dan id
+  List<Map<String, dynamic>> _notifications = [];
 
-  final List<Map<String, String>> notifications = [
-    {
-      'title': 'Booking Berhasil',
-      'desc': 'Booking dan pembayaran Anda sukses!',
-      'time': '1 menit lalu',
-    },
-    {
-      'title': 'Tes Kesehatan Mental',
-      'desc': 'Hasil tes kesehatan mental Anda sudah tersedia.',
-      'time': 'Hari ini',
-    },
-    {
-      'title': 'Pengingat Konsultasi',
-      'desc': 'Jangan lupa jadwal konsultasi besok jam 10:00.',
-      'time': 'Kemarin',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  // load notifications dari SharedPreferences, pastikan setiap item memiliki id & isRead
+  Future<void> _loadNotifications() async {
+    final raw =
+        await SharedPreferencesService.getStringList('notifications') ?? [];
+    final parsed = <Map<String, dynamic>>[];
+    for (var i = 0; i < raw.length; i++) {
+      final s = raw[i];
+      try {
+        final Map<String, dynamic> m = jsonDecode(s) as Map<String, dynamic>;
+        // jika tidak ada id, buat id deterministik sementara (akan disimpan kembali)
+        final id =
+            m['id'] ??
+            (DateTime.now().millisecondsSinceEpoch + i); // unik jika belum ada
+        parsed.add({
+          'id': id,
+          'title': m['title']?.toString() ?? '',
+          'desc': m['desc']?.toString() ?? '',
+          'time': m['time']?.toString() ?? '',
+          'isRead': m['isRead'] == true || m['isRead'] == 'true',
+          'type': m['type']?.toString() ?? 'default',
+          // optional: keep any extra fields (like consultation_id) if present
+          ...m.map((k, v) => MapEntry(k, v)),
+        });
+      } catch (e) {
+        // ignore parse error
+      }
+    }
+    setState(() => _notifications = parsed);
+    // persist back so generated ids/isRead are stored
+    await _saveNotificationsToPrefs();
+  }
+
+  // simpan list notifikasi kembali ke SharedPreferences (sebagai list of json strings)
+  Future<void> _saveNotificationsToPrefs() async {
+    final toSave =
+        _notifications.map((n) {
+          // simpan hanya field yang relevan, tapi biarkan extra fields juga
+          return jsonEncode({
+            'id': n['id'],
+            'title': n['title'],
+            'desc': n['desc'],
+            'time': n['time'],
+            'isRead': n['isRead'] == true,
+            'type': n['type'] ?? 'default',
+            // jika ada field lain (contoh: consultation_id), sertakan juga
+            ...n.entries
+                .where(
+                  (e) =>
+                      !{
+                        'id',
+                        'title',
+                        'desc',
+                        'time',
+                        'isRead',
+                        'type',
+                      }.contains(e.key),
+                )
+                .fold<Map<String, dynamic>>({}, (acc, e) {
+                  acc[e.key] = e.value;
+                  return acc;
+                }),
+          });
+        }).toList();
+    await SharedPreferencesService.saveStringList('notifications', toSave);
+  }
+
+  // tandai notifikasi spesifik sebagai dibaca; dipanggil oleh NotificationModal
+  Future<void> _markNotificationAsRead(int? id) async {
+    if (id == null) return;
+    final idx = _notifications.indexWhere((n) => n['id'] == id);
+    if (idx == -1) return;
+    if (_notifications[idx]['isRead'] == true) return;
+    setState(() => _notifications[idx]['isRead'] = true);
+    await _saveNotificationsToPrefs();
+  }
+
+  // tandai semua notifikasi sebagai dibaca
+  Future<void> _markAllNotificationsAsRead() async {
+    var changed = false;
+    for (var n in _notifications) {
+      if (n['isRead'] != true) {
+        n['isRead'] = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      setState(() {});
+      await _saveNotificationsToPrefs();
+    }
+  }
 
   void _showAllCategories(BuildContext context) {
     showModalBottomSheet(
@@ -201,65 +285,15 @@ class _BerandaState extends State<Beranda> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          builder: (context, scrollController) {
-            return Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Notifikasi',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    controller: scrollController,
-                    itemCount: notifications.length,
-                    itemBuilder: (context, index) {
-                      final notif = notifications[index];
-                      return ListTile(
-                        leading: const Icon(Icons.notifications, color: Colors.blue),
-                        title: Text(notif['title'] ?? ''),
-                        subtitle: Text(notif['desc'] ?? ''),
-                        trailing: Text(
-                          notif['time'] ?? '',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder:
+          (context) => NotificationModal(
+            notifications: _notifications,
+            onMarkAsRead: _markNotificationAsRead,
+            onMarkAllAsRead: _markAllNotificationsAsRead,
+          ),
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +307,11 @@ class _BerandaState extends State<Beranda> {
             backgroundColor: const Color(0xFF7AD8FE),
             actions: [
               IconButton(
-                icon: const Icon(Icons.notifications, color: Colors.white, size: 28),
+                icon: const Icon(
+                  Icons.notifications,
+                  color: Colors.white,
+                  size: 28,
+                ),
                 onPressed: _showNotificationModal,
                 tooltip: 'Lihat Notifikasi',
               ),
@@ -430,7 +468,8 @@ class _BerandaState extends State<Beranda> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => ArtikelView(artikelId: 2),
+                                    builder:
+                                        (context) => ArtikelView(artikelId: 2),
                                   ),
                                 );
                               },
@@ -452,7 +491,8 @@ class _BerandaState extends State<Beranda> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => ArtikelView(artikelId: 10,),
+                                    builder:
+                                        (context) => ArtikelView(artikelId: 10),
                                   ),
                                 );
                               },
@@ -474,7 +514,8 @@ class _BerandaState extends State<Beranda> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => ArtikelView(artikelId: 11,),
+                                    builder:
+                                        (context) => ArtikelView(artikelId: 11),
                                   ),
                                 );
                               },
@@ -492,7 +533,9 @@ class _BerandaState extends State<Beranda> {
       ),
 
       // Bottom Navigation Bar
-      bottomNavigationBar: const BottomNavBar(currentIndex: 0), // 0 untuk halaman Beranda
+      bottomNavigationBar: const BottomNavBar(
+        currentIndex: 0,
+      ), // 0 untuk halaman Beranda
     );
   }
 
@@ -639,5 +682,8 @@ class _BerandaState extends State<Beranda> {
   }
 
   // Helper widget for bottom navigation bar
-  
+}
+
+extension on Map<String, String> {
+  set isRead(bool isRead) {}
 }

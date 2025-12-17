@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
+import '../../service/authService.dart';
 import '../../widgets/custom_text_field.dart';
 import 'login_screen.dart';
 
@@ -41,12 +41,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _showError("Password dan konfirmasi tidak sama!");
       return;
     }
+    
     setState(() => _isLoading = true);
-    final result = await ApiService.forgotPassword(
-      _emailController.text,
-      _passwordController.text,
+    
+    // GANTI INI:
+    // final result = await ApiService.forgotPassword(
+    final result = await LocalAuthService.forgotPassword(
+      email: _emailController.text,
+      newPassword: _passwordController.text,
     );
+    
     setState(() => _isLoading = false);
+    
     if (result['success'] == true) {
       _showSuccess('Password berhasil direset!');
       Future.delayed(const Duration(seconds: 2), () {

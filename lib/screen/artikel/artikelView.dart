@@ -1,17 +1,18 @@
-import 'dart:convert';
+// file: lib/screen/artikel/artikelView.dart
 import 'package:flutter/material.dart';
-import 'package:harmonease/models/artikel.dart' as artikel_model;
-import 'package:harmonease/models/comment.dart'; // Add this import
-import 'package:http/http.dart' as http;
-import '../../services/api_service.dart';
-import '../podcast/podcastKategori.dart';
-import 'package:harmonease/screen/beranda/beranda_screen.dart';
-import 'package:harmonease/screen/profile/profile_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../service/artikelService.dart';
+import '../../service/shared_preferences_service.dart';
+import '../../model/artikel.dart';
+import '../../widgets/bottom_nav_bar.dart';
+import '../beranda/beranda_screen.dart';
+import '../profile/profile_screen.dart';
 
 class ArtikelView extends StatefulWidget {
   final int artikelId;
+
   const ArtikelView({Key? key, required this.artikelId}) : super(key: key);
 
   @override
@@ -19,139 +20,93 @@ class ArtikelView extends StatefulWidget {
 }
 
 class _ArtikelViewState extends State<ArtikelView> {
-  late Future<artikel_model.Artikel> artikelFuture;
-  List<Comment> comments = [];
+  late Future<Artikel?> artikelFuture; // Ubah menjadi non-null Future
+  List<ArticleComment> comments = [];
   bool loadingComments = false;
   bool sendingComment = false;
   String? commentError;
   final TextEditingController _commentController = TextEditingController();
   int? editingCommentId;
-
   int? _currentUserId;
-
-  final commentInputKey =
-      GlobalKey(); // Add this at the top of your _ArtikelViewState class
+  String? _currentUserName;
 
   @override
   void initState() {
     super.initState();
 
-    // Force current user ID to 8
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.setInt('user_id', 8);
-      setState(() {
-        _currentUserId = 8;
-      });
-    });
+    // CHANGED: inisialisasi artikelFuture segera sehingga FutureBuilder tidak menerima null
+    artikelFuture = LocalArtikelService.getArticleById(widget.artikelId);
 
-    // Initialize article and comments
-    _initializeData();
+    // lalu muat user & komentar
+    _loadData();
   }
 
-  Future<void> _initializeData() async {
+  Future<void> _loadData() async {
     try {
-      // Load user ID first
-      await loadCurrentUserId();
-      print('Current user ID: $_currentUserId');
+      // Load current user
+      await _loadCurrentUser();
 
-      // Then load article
-      artikelFuture = ApiService.fetchArtikelById(widget.artikelId);
-      final artikel = await artikelFuture;
-      print('Article loaded with ID: ${artikel.id}');
+      // CHANGED: jangan atur ulang artikelFuture di sini, sudah diinisialisasi di atas
 
-      // Finally load comments
-      await fetchComments(artikelId: widget.artikelId);
+      // Load comments
+      await _loadComments();
     } catch (e) {
-      print('Error initializing data: $e');
+      print('Error loading data: $e');
       setState(() {
         commentError = 'Error loading data: $e';
       });
     }
   }
 
-  Future<void> loadCurrentUserId() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _loadCurrentUser() async {
+    final userId = await SharedPreferencesService.getUserId();
+    final userName = await SharedPreferencesService.getName();
+
     setState(() {
-      _currentUserId = prefs.getInt('user_id');
+      _currentUserId = userId;
+      _currentUserName = userName;
     });
   }
 
-  // Update the fetchComments function
-  Future<void> fetchComments({required int artikelId}) async {
+  Future<void> _loadComments() async {
     setState(() {
       loadingComments = true;
       commentError = null;
     });
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token') ?? '';
-
-      print('Fetching comments for article: $artikelId');
-      print('Using token: $token');
-
-      // Updated URL to match Laravel route
-      final url = Uri.parse(
-        'http://10.0.2.2:8000/api/artikel/$artikelId/comments',
+      final article = await LocalArtikelService.getArticleById(
+        widget.artikelId,
       );
-      print('Request URL: $url');
-
-      final response = await http.get(
-        url,
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
-
-      print('Response status: ${response.statusCode}');
-      print('Response body: ${response.body}');
-
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> responseData = json.decode(response.body);
-
-        if (responseData.containsKey('data')) {
-          final List<dynamic> commentsData = responseData['data'];
-          setState(() {
-            comments =
-                commentsData
-                    .map(
-                      (data) => Comment.fromJson(data as Map<String, dynamic>),
-                    )
-                    .toList();
-            loadingComments = false;
-          });
-          print('Loaded ${comments.length} comments');
-        } else {
-          throw Exception('Invalid response format: missing data field');
-        }
+      if (article != null) {
+        // gunakan komentar dari DB (jika ingin sinkron dengan DB, LocalArtikelService.getArticleComments dipakai)
+        final commentsFromDb = await LocalArtikelService.getArticleComments(
+          widget.artikelId,
+        );
+        setState(() {
+          comments = commentsFromDb;
+          loadingComments = false;
+        });
       } else {
-        throw Exception('Failed to load comments: ${response.statusCode}');
+        setState(() {
+          commentError = 'Artikel tidak ditemukan';
+          loadingComments = false;
+        });
       }
     } catch (e) {
-      print('Error fetching comments: $e');
       setState(() {
         commentError = 'Error: $e';
         loadingComments = false;
       });
     }
-
-    // Add debug prints after loading comments
-    print('Debug - Comment ownership:');
-    print('Current user ID: $_currentUserId');
-    for (var comment in comments) {
-      print('Comment ID: ${comment.id}, User ID: ${comment.userId}');
-    }
   }
 
-  // Update addComment function to match Laravel route
-  Future<void> addComment({
-    required int artikelId,
-    required String content,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token') ?? '';
+  Future<void> _addComment() async {
+    if (_commentController.text.trim().isEmpty) return;
+    if (_currentUserId == null) {
+      _showError('Silakan login untuk menambahkan komentar');
+      return;
+    }
 
     setState(() {
       sendingComment = true;
@@ -159,32 +114,21 @@ class _ArtikelViewState extends State<ArtikelView> {
     });
 
     try {
-      final response = await http.post(
-        Uri.parse('http://10.0.2.2:8000/api/artikel/$artikelId/comments'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode({'content': content}),
+      final result = await LocalArtikelService.addComment(
+        articleId: widget.artikelId,
+        userId: _currentUserId!,
+        content: _commentController.text.trim(),
       );
 
-      print('ADD COMMENT STATUS: ${response.statusCode}');
-      print('ADD COMMENT BODY: ${response.body}');
-
-      if (response.statusCode == 201) {
+      if (result['success'] == true) {
         _commentController.clear();
-        await fetchComments(artikelId: artikelId);
+        await _loadComments();
+        _showSuccess('Komentar berhasil ditambahkan');
       } else {
-        setState(() {
-          commentError = 'Gagal menambah komentar: ${response.statusCode}';
-        });
+        _showError(result['message'] ?? 'Gagal menambahkan komentar');
       }
     } catch (e) {
-      print('Error adding comment: $e');
-      setState(() {
-        commentError = 'Error: $e';
-      });
+      _showError('Error: $e');
     } finally {
       setState(() {
         sendingComment = false;
@@ -192,14 +136,9 @@ class _ArtikelViewState extends State<ArtikelView> {
     }
   }
 
-  // Update updateComment function to use PUT method
-  Future<void> updateComment({
-    required int commentId,
-    required String content,
-    required int artikelId,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token') ?? '';
+  Future<void> _updateComment() async {
+    if (editingCommentId == null || _commentController.text.trim().isEmpty)
+      return;
 
     setState(() {
       sendingComment = true;
@@ -207,33 +146,21 @@ class _ArtikelViewState extends State<ArtikelView> {
     });
 
     try {
-      final response = await http.put(
-        Uri.parse('http://10.0.2.2:8000/api/comments/$commentId'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode({'content': content}),
+      final result = await LocalArtikelService.updateComment(
+        commentId: editingCommentId!,
+        content: _commentController.text.trim(),
       );
 
-      print('UPDATE COMMENT STATUS: ${response.statusCode}');
-      print('UPDATE COMMENT BODY: ${response.body}');
-
-      if (response.statusCode == 200) {
+      if (result['success'] == true) {
         _commentController.clear();
         editingCommentId = null;
-        await fetchComments(artikelId: artikelId);
+        await _loadComments();
+        _showSuccess('Komentar berhasil diupdate');
       } else {
-        setState(() {
-          commentError = 'Gagal mengupdate komentar: ${response.statusCode}';
-        });
+        _showError(result['message'] ?? 'Gagal mengupdate komentar');
       }
     } catch (e) {
-      print('Error updating comment: $e');
-      setState(() {
-        commentError = 'Error: $e';
-      });
+      _showError('Error: $e');
     } finally {
       setState(() {
         sendingComment = false;
@@ -241,43 +168,39 @@ class _ArtikelViewState extends State<ArtikelView> {
     }
   }
 
-  // Update deleteComment function to include auth token
-  Future<void> deleteComment({
-    required int commentId,
-    required int artikelId,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token') ?? '';
-
-    setState(() {
-      commentError = null;
-    });
-
+  Future<void> _deleteComment(int commentId) async {
     try {
-      final response = await http.delete(
-        Uri.parse('http://10.0.2.2:8000/api/comments/$commentId'),
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
+      final result = await LocalArtikelService.deleteComment(commentId);
 
-      print('DELETE COMMENT STATUS: ${response.statusCode}');
-      print('DELETE COMMENT BODY: ${response.body}');
-
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        await fetchComments(artikelId: artikelId);
+      if (result['success'] == true) {
+        await _loadComments();
+        _showSuccess('Komentar berhasil dihapus');
       } else {
-        setState(() {
-          commentError = 'Gagal menghapus komentar: ${response.statusCode}';
-        });
+        _showError(result['message'] ?? 'Gagal menghapus komentar');
       }
     } catch (e) {
-      print('Error deleting comment: $e');
-      setState(() {
-        commentError = 'Error: $e';
-      });
+      _showError('Error: $e');
     }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
@@ -296,164 +219,345 @@ class _ArtikelViewState extends State<ArtikelView> {
         backgroundColor: Colors.white,
         elevation: 0,
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(context),
+      bottomNavigationBar: const BottomNavBar(currentIndex: 0),
       body: SafeArea(
-        child: FutureBuilder<artikel_model.Artikel>(
+        child: FutureBuilder<Artikel?>(
           future: artikelFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(color: Color(0xFF7AD8FE)),
+              );
             } else if (snapshot.hasError) {
               return Center(
-                child: Text('Gagal memuat artikel: ${snapshot.error}'),
-              );
-            } else if (!snapshot.hasData) {
-              return const Center(child: Text('Artikel tidak ditemukan'));
-            }
-            final artikel = snapshot.data!;
-            return Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: SingleChildScrollView(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      artikel.title,
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.red,
+                      size: 48,
+                    ),
+                    const SizedBox(height: 16),
+                    Text('Gagal memuat artikel: ${snapshot.error}'),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _loadData,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              );
+            } else if (!snapshot.hasData || snapshot.data == null) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.article_outlined,
+                      size: 60,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Artikel tidak ditemukan'),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Kembali'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final artikel = snapshot.data!;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Article Title
+                  Text(
+                    artikel.title,
+                    style: GoogleFonts.kanit(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Article Meta Info
+                  Row(
+                    children: [
+                      Text(
+                        'Oleh: ${artikel.author}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        artikel.formattedDate,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Article Category
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF7AD8FE).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      artikel.category,
                       style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                        color: Color(0xFF7AD8FE),
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Article Image - CHANGED: use Image.asset if available
+                  Container(
+                    height: 200,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF7AD8FE).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child:
-                          (artikel.images.isNotEmpty &&
-                                  artikel.images[0].path.isNotEmpty)
-                              ? Image.network(
-                                'http://10.0.2.2:8000/' +
-                                    artikel.images[0].path,
-                                height: 180,
-                                width: double.infinity,
+                          artikel.images.isNotEmpty
+                              ? Image.asset(
+                                artikel.images.first.path,
                                 fit: BoxFit.cover,
-                                errorBuilder:
-                                    (context, error, stackTrace) => Image.asset(
-                                      'assets/images/artikel (3).png',
-                                      height: 180,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
+                                width: double.infinity,
                               )
-                              : Image.asset(
-                                'assets/images/artikel (3).png',
-                                height: 180,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
+                              : const Center(
+                                child: Icon(
+                                  Icons.article_outlined,
+                                  size: 80,
+                                  color: Color(0xFF7AD8FE),
+                                ),
                               ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(artikel.content, style: const TextStyle(fontSize: 14)),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Komentar:',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Article Content
+                  Text(
+                    artikel.content,
+                    style: const TextStyle(fontSize: 16, height: 1.6),
+                  ),
+
+                  // Comments Section
+                  const Divider(),
+                  const SizedBox(height: 16),
+
+                  Text(
+                    'Komentar (${comments.length})',
+                    style: GoogleFonts.kanit(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 8),
-                    loadingComments
-                        ? const Center(child: CircularProgressIndicator())
-                        : commentError != null
-                        ? Text(commentError!)
-                        : comments.isEmpty
-                        ? const Text('Belum ada komentar')
-                        : ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: comments.length,
-                          itemBuilder: (context, idx) {
-                            final comment = comments[idx];
-                            return Card(
-                              margin: const EdgeInsets.symmetric(vertical: 4),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12.0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Comment content and user info
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            comment.user?.name ?? 'Anonymous',
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            comment.content,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          if (comment.createdAt != null)
-                                            Text(
-                                              DateFormat(
-                                                'dd MMM yyyy, HH:mm',
-                                              ).format(comment.createdAt!),
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.grey[600],
-                                              ),
-                                            ),
-                                        ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Comment Input
+                  TextField(
+                    controller: _commentController,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText:
+                          editingCommentId == null
+                              ? 'Tulis komentar Anda...'
+                              : 'Edit komentar Anda...',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: Colors.grey[50],
+                      contentPadding: const EdgeInsets.all(16),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF7AD8FE),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed:
+                            sendingComment
+                                ? null
+                                : () {
+                                  if (editingCommentId == null) {
+                                    _addComment();
+                                  } else {
+                                    _updateComment();
+                                  }
+                                },
+                        child:
+                            sendingComment
+                                ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                                : Text(
+                                  editingCommentId == null
+                                      ? 'Kirim Komentar'
+                                      : 'Update Komentar',
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                      ),
+                      if (editingCommentId != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: TextButton(
+                            onPressed: () {
+                              setState(() {
+                                editingCommentId = null;
+                                _commentController.clear();
+                              });
+                            },
+                            child: const Text('Batal'),
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Comments List
+                  loadingComments
+                      ? const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF7AD8FE),
+                        ),
+                      )
+                      : commentError != null
+                      ? Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.red[50],
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline, color: Colors.red),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                commentError!,
+                                style: const TextStyle(color: Colors.red),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      : comments.isEmpty
+                      ? Center(
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.comment_outlined,
+                              size: 60,
+                              color: Colors.grey,
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Belum ada komentar',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Jadilah yang pertama berkomentar!',
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      : ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: comments.length,
+                        itemBuilder: (context, index) {
+                          final comment = comments[index];
+                          final canEdit = _currentUserId == comment.userId;
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            elevation: 1,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        comment.user?['name'] ??
+                                            _currentUserName ??
+                                            'Anonymous',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
                                       ),
-                                    ),
-                                    // Edit and Delete buttons
-                                    if (_currentUserId == comment.userId)
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.edit,
-                                              color: Colors.blue,
-                                              size: 20,
+                                      if (canEdit)
+                                        Row(
+                                          children: [
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.edit,
+                                                size: 18,
+                                                color: Colors.blue,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  editingCommentId = comment.id;
+                                                  _commentController.text =
+                                                      comment.content;
+                                                });
+                                              },
                                             ),
-                                            onPressed: () {
-                                              setState(() {
-                                                editingCommentId = comment.id;
-                                                _commentController.text =
-                                                    comment.content;
-                                              });
-                                              // Scroll to comment input
-                                              final context =
-                                                  commentInputKey
-                                                      .currentContext;
-                                              if (context != null) {
-                                                Scrollable.ensureVisible(
-                                                  context,
-                                                  duration: const Duration(
-                                                    milliseconds: 300,
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.delete,
-                                              color: Colors.red,
-                                              size: 20,
-                                            ),
-                                            onPressed:
-                                                () => showDialog(
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.delete,
+                                                size: 18,
+                                                color: Colors.red,
+                                              ),
+                                              onPressed: () {
+                                                showDialog(
                                                   context: context,
                                                   builder:
                                                       (context) => AlertDialog(
@@ -479,12 +583,8 @@ class _ArtikelViewState extends State<ArtikelView> {
                                                               Navigator.pop(
                                                                 context,
                                                               );
-                                                              deleteComment(
-                                                                commentId:
-                                                                    comment.id,
-                                                                artikelId:
-                                                                    widget
-                                                                        .artikelId,
+                                                              _deleteComment(
+                                                                comment.id,
                                                               );
                                                             },
                                                             child: const Text(
@@ -497,178 +597,40 @@ class _ArtikelViewState extends State<ArtikelView> {
                                                           ),
                                                         ],
                                                       ),
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    comment.content,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    comment.formattedDate,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                        ),
-                    const SizedBox(height: 8),
-                    Container(
-                      key: commentInputKey, // Add this line
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12.0,
-                        vertical: 8.0,
+                            ),
+                          );
+                        },
                       ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: TextField(
-                        controller: _commentController,
-                        maxLines: 4,
-                        decoration: InputDecoration(
-                          hintText:
-                              editingCommentId == null
-                                  ? 'Tulis komentar Anda di sini...'
-                                  : 'Edit komentar Anda...',
-                          border: InputBorder.none,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        ElevatedButton(
-                          onPressed:
-                              sendingComment
-                                  ? null
-                                  : () {
-                                    if (_commentController.text.trim().isEmpty)
-                                      return;
-                                    if (editingCommentId == null) {
-                                      addComment(
-                                        artikelId: widget.artikelId,
-                                        content: _commentController.text.trim(),
-                                      );
-                                    } else {
-                                      updateComment(
-                                        commentId: editingCommentId!,
-                                        content: _commentController.text.trim(),
-                                        artikelId: widget.artikelId,
-                                      );
-                                    }
-                                  },
-                          child: Text(
-                            editingCommentId == null
-                                ? 'Tambah Komentar'
-                                : 'Update Komentar',
-                          ),
-                        ),
-                        if (editingCommentId != null)
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                editingCommentId = null;
-                                _commentController.clear();
-                              });
-                            },
-                            child: const Text('Batal'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
+
+                  const SizedBox(height: 40),
+                ],
               ),
             );
           },
         ),
       ),
     );
-  }
-
-  Widget _buildBottomNavigationBar(BuildContext context) {
-    return Container(
-      height: 70,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildBottomNavItem(
-            iconUrl:
-                'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Fd1a72f7d-cf4b-4309-b718-0274934e3f8a.png',
-            isActive: true,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => Beranda()),
-              );
-            },
-          ),
-          _buildBottomNavItem(
-            iconUrl:
-                'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Ff876840a-c4a4-41ae-b2c9-68f6c124ec37.png',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => DiscoverPage()),
-              );
-            },
-          ),
-          _buildBottomNavItem(
-            iconUrl:
-                'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Fcdc176ab-0d0a-4c01-8da3-c0bb4ad5feed.png',
-          ),
-          _buildBottomNavItem(
-            iconUrl:
-                'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Fd2702d87-6748-4e72-bd4e-4f5147b8cedf.png',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => ProfileScreen()),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomNavItem({
-    required String iconUrl,
-    bool isActive = false,
-    VoidCallback? onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color:
-              isActive
-                  ? const Color(0xFF7AD8FE).withOpacity(0.2)
-                  : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Image.network(
-          iconUrl,
-          width: 24,
-          height: 24,
-          color:
-              isActive
-                  ? const Color(0xFF7AD8FE)
-                  : Colors.black.withOpacity(0.6),
-        ),
-      ),
-    );
-  }
-
-  Future<int> getCurrentUserId() {
-    final prefs = SharedPreferences.getInstance();
-    return prefs.then((prefs) => prefs.getInt('user_id') ?? 0);
   }
 }

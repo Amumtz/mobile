@@ -5,6 +5,8 @@ import 'update_password_screen.dart';
 import '../beranda/beranda_screen.dart';
 import 'riwayat.dart';
 import '../../widgets/bottom_nav_bar.dart';
+import '../../service/shared_preferences_service.dart';
+import '../../database/databaseHelper.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -14,11 +16,54 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Data user default
-  final Map<String, dynamic> _userData = {
-    'name': 'John Doe',
-    'email': 'john.doe@example.com',
-  };
+  String _userName = 'User';
+  String _userEmail = '';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    setState(() => _loading = true);
+    try {
+      final userId = await SharedPreferencesService.getUserId();
+      if (userId != null) {
+        final dbHelper = DatabaseHelper();
+        final user = await dbHelper.getUserById(userId);
+        if (user != null) {
+          setState(() {
+            _userName = (user['name'] ?? '').toString();
+            _userEmail = (user['email'] ?? '').toString();
+          });
+        } else {
+          // Fallback to SharedPreferences stored user data
+          final stored = await SharedPreferencesService.getUserData();
+          if (stored != null) {
+            setState(() {
+              _userName = (stored['name'] ?? '').toString();
+              _userEmail = (stored['email'] ?? '').toString();
+            });
+          }
+        }
+      } else {
+        // No user id in prefs: try stored user data
+        final stored = await SharedPreferencesService.getUserData();
+        if (stored != null) {
+          setState(() {
+            _userName = (stored['name'] ?? '').toString();
+            _userEmail = (stored['email'] ?? '').toString();
+          });
+        }
+      }
+    } catch (e) {
+      print('Error loading profile: $e');
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,13 +84,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: <Widget>[
             // Profile Header
             GestureDetector(
-              onTap: () {
-                Navigator.push(
+              onTap: () async {
+                // wait for edit page to finish then reload profile
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => EditProfilePage(),
+                    builder: (context) => const EditProfilePage(),
                   ),
                 );
+                await _loadUser();
               },
               child: Container(
                 padding: const EdgeInsets.all(20),
@@ -78,36 +125,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            _userData['name'],
-                            style: GoogleFonts.kanit(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _userData['email'],
-                            style: GoogleFonts.kanit(
-                              fontSize: 14,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Edit Profile',
-                            style: GoogleFonts.kanit(
-                              fontSize: 14,
-                              color: const Color(0xFF7AD8FE),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
+                      child:
+                          _loading
+                              ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 120,
+                                    height: 18,
+                                    color: Colors.grey.shade200,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    width: 180,
+                                    height: 14,
+                                    color: Colors.grey.shade200,
+                                  ),
+                                ],
+                              )
+                              : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    _userName.isNotEmpty ? _userName : 'User',
+                                    style: GoogleFonts.kanit(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _userEmail.isNotEmpty ? _userEmail : '-',
+                                    style: GoogleFonts.kanit(
+                                      fontSize: 14,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Edit Profile',
+                                    style: GoogleFonts.kanit(
+                                      fontSize: 14,
+                                      color: const Color(0xFF7AD8FE),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                     ),
                     const Icon(Icons.chevron_right, color: Colors.grey),
                   ],
@@ -121,13 +186,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               context,
               icon: Icons.person_outline,
               title: 'Informasi Pribadi',
-              page: EditProfilePage(),
+              page: const EditProfilePage(),
             ),
             _buildProfileItem(
               context,
               icon: Icons.lock_outline,
               title: 'Password & Security',
-              page: UpdatePasswordScreen(),
+              page: const UpdatePasswordScreen(),
             ),
             _buildProfileItem(
               context,
@@ -143,7 +208,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               context,
               icon: Icons.history_outlined,
               title: 'Riwayat',
-              page: RiwayatPage(),
+              page: const RiwayatPage(),
             ),
 
             // Support Section
@@ -161,10 +226,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Logout Button
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
@@ -193,7 +255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const BottomNavBar(currentIndex: 4), 
+      bottomNavigationBar: const BottomNavBar(currentIndex: 4),
     );
   }
 
@@ -219,9 +281,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             TextButton(
-              onPressed: () {
+              onPressed: () async {
                 Navigator.of(context).pop();
-                // Tambahkan logika logout di sini
+                // Clear only authentication data (token, login status)
+                await SharedPreferencesService.removeToken();
+                await SharedPreferencesService.setLoggedIn(false);
+                // Keep user data (name, email, phone, etc) in SharedPreferences
+                // Navigate to login screen
+                if (context.mounted) {
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    '/login',
+                    (route) => false,
+                  );
+                }
               },
               child: Text(
                 'Logout',
@@ -269,18 +342,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: GoogleFonts.kanit(fontSize: 16, fontWeight: FontWeight.w500),
           ),
           trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-          onTap: page != null
-              ? () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => page),
-                  );
-                }
-              : null,
+          onTap:
+              page != null
+                  ? () async {
+                    // await return and reload profile (in case user edited profile)
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => page),
+                    );
+                    await _loadUser();
+                  }
+                  : null,
         ),
       ),
     );
   }
-
- 
 }

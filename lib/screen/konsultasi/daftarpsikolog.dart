@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:harmonease/models/psikolog.dart' show Psychologist;
-import '../../services/api_service.dart';
+import '../../model/psikolog.dart' show Psychologist;
+import '../../database/dummy_psikolog.dart'; // Import dummy data
 import 'detailpsikolog.dart';
 import '../../widgets/bottom_nav_bar.dart';
 
@@ -13,13 +13,28 @@ class DaftarPsikolog extends StatefulWidget {
 }
 
 class _DaftarPsikologState extends State<DaftarPsikolog> {
-  final ApiService _apiService = ApiService();
-  late Future<List<Psychologist>> _futurePsikolog;
+  List<Psychologist> _psikologList = [];
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _futurePsikolog = _apiService.fetchPsikolog();
+    _loadPsikolog();
+  }
+
+  Future<void> _loadPsikolog() async {
+    setState(() {
+      _isLoading = true;
+    });
+    
+    // Gunakan data dummy
+    await Future.delayed(const Duration(milliseconds: 500)); // Simulasi loading
+    final psikolog = DummyPsikologData.getPsikolog();
+    
+    setState(() {
+      _psikologList = psikolog;
+      _isLoading = false;
+    });
   }
 
   @override
@@ -135,200 +150,160 @@ class _DaftarPsikologState extends State<DaftarPsikolog> {
               ],
             ),
             const SizedBox(height: 16),
-            FutureBuilder<List<Psychologist>>(
-              future: _futurePsikolog,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF7AD8FE)),
-                  );
-                }
-
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            size: 48,
-                            color: Colors.red,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Gagal memuat data psikolog\n${snapshot.error}',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.kanit(color: Colors.red),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _futurePsikolog = _apiService.fetchPsikolog();
-                              });
-                            },
-                            child: const Text('Coba Lagi'),
+            
+            if (_isLoading)
+              const Center(
+                child: CircularProgressIndicator(color: Color(0xFF7AD8FE)),
+              )
+            else if (_psikologList.isEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.person_off,
+                        size: 48,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Tidak ada data psikolog tersedia',
+                        style: GoogleFonts.kanit(color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _psikologList.length,
+                itemBuilder: (context, index) {
+                  final psikolog = _psikologList[index];
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (context) =>
+                                  DetailPsikolog(psychologist: psikolog),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                    ),
-                  );
-                }
-
-                if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Row(
                         children: [
+                          // Psychologist Image
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              psikolog.imagePath,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                              errorBuilder:
+                                  (context, error, stackTrace) => Container(
+                                    width: 80,
+                                    height: 80,
+                                    color: Colors.grey[200],
+                                    child: const Icon(
+                                      Icons.person,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          // Psychologist Details
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  psikolog.name,
+                                  style: GoogleFonts.kanit(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  psikolog.specialization,
+                                  style: GoogleFonts.kanit(
+                                    fontSize: 14,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.star,
+                                          size: 16,
+                                          color: Colors.amber,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          psikolog.rating.toString(),
+                                          style: GoogleFonts.kanit(
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Text(
+                                      '${psikolog.experience} tahun',
+                                      style: GoogleFonts.kanit(
+                                        fontSize: 12,
+                                        color: Colors.grey[600],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Rp ${psikolog.price}',
+                                  style: GoogleFonts.kanit(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF0077B6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          // Arrow Icon
                           const Icon(
-                            Icons.person_off,
-                            size: 48,
+                            Icons.arrow_forward_ios,
+                            size: 16,
                             color: Colors.grey,
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Tidak ada data psikolog tersedia',
-                            style: GoogleFonts.kanit(color: Colors.grey),
-                          ),
                         ],
                       ),
                     ),
                   );
-                }
-
-                final psychologists = snapshot.data!;
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: psychologists.length,
-                  itemBuilder: (context, index) {
-                    final psikolog = psychologists[index];
-                    return GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder:
-                                (context) =>
-                                    DetailPsikolog(psychologist: psikolog),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            // Psychologist Image
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
-                                psikolog.imagePath, // jika dari API sudah URL lengkap
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                                errorBuilder:
-                                    (context, error, stackTrace) => Container(
-                                      width: 80,
-                                      height: 80,
-                                      color: Colors.grey[200],
-                                      child: const Icon(
-                                        Icons.person,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            // Psychologist Details
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    psikolog.name,
-                                    style: GoogleFonts.kanit(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    psikolog.specialization,
-                                    style: GoogleFonts.kanit(
-                                      fontSize: 14,
-                                      color: Colors.grey[600],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.star,
-                                            size: 16,
-                                            color: Colors.amber,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            psikolog.rating.toString(),
-                                            style: GoogleFonts.kanit(
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(width: 16),
-                                      Text(
-                                        '${psikolog.experience} tahun',
-                                        style: GoogleFonts.kanit(
-                                          fontSize: 12,
-                                          color: Colors.grey[600],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Rp ${psikolog.price}',
-                                    style: GoogleFonts.kanit(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF0077B6),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Arrow Icon
-                            const Icon(
-                              Icons.arrow_forward_ios,
-                              size: 16,
-                              color: Colors.grey,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+                },
+              ),
           ],
         ),
       ),

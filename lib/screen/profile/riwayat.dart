@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../models/konsultasi.dart';
-import '../../services/api_service.dart';
+import '../../database/databaseHelper.dart';
+import '../../service/shared_preferences_service.dart';
 
 class RiwayatPage extends StatefulWidget {
   const RiwayatPage({super.key});
@@ -14,20 +13,49 @@ class RiwayatPage extends StatefulWidget {
 }
 
 class _RiwayatPageState extends State<RiwayatPage> {
-  late Future<List<Konsultasi>> _futureKonsultasi;
+  late Future<List<Map<String, dynamic>>> _futureTests;
+  late Future<List<Map<String, dynamic>>> _futureConsultations;
+  late Future<List<Map<String, dynamic>>> _futurePayments;
 
   @override
   void initState() {
     super.initState();
-    _futureKonsultasi = _loadKonsultasi();
+    _loadData();
   }
 
-  Future<List<Konsultasi>> _loadKonsultasi() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token') ?? '';
-    final userId =
-        prefs.getInt('user_id') ?? 0; // Pastikan user_id disimpan saat login
-    return ApiService().fetchKonsultasiByUser(userId, token);
+  Future<void> _loadData() async {
+    final userId = await SharedPreferencesService.getUserId();
+    if (userId != null) {
+      final dbHelper = DatabaseHelper();
+      
+      setState(() {
+        _futureTests = dbHelper.getHealthTests(userId);
+        _futureConsultations = dbHelper.getConsultations(userId);
+        _futurePayments = dbHelper.getPayments(userId);
+      });
+    } else {
+      // Set empty data if no user
+      setState(() {
+        _futureTests = Future.value([]);
+        _futureConsultations = Future.value([]);
+        _futurePayments = Future.value([]);
+      });
+    }
+  }
+
+  Color _getColorFromString(String colorStr) {
+    switch (colorStr) {
+      case 'orange':
+        return Colors.orange;
+      case 'green':
+        return Colors.green;
+      case 'red':
+        return Colors.red;
+      case 'blue':
+        return Colors.blue;
+      default:
+        return const Color(0xFF7AD8FE);
+    }
   }
 
   @override
@@ -94,139 +122,174 @@ class _RiwayatPageState extends State<RiwayatPage> {
   }
 
   Widget _buildTesKesehatan() {
-    final List<Map<String, dynamic>> tests = [
-      {
-        'title': 'Tes Depresi',
-        'date': DateTime(2023, 10, 15),
-        'result': 'Sedang',
-        'score': '65/100',
-        'color': Colors.orange,
-      },
-      {
-        'title': 'Tes Kecemasan',
-        'date': DateTime(2023, 9, 28),
-        'result': 'Rendah',
-        'score': '30/100',
-        'color': Colors.green,
-      },
-      {
-        'title': 'Tes Stres',
-        'date': DateTime(2023, 8, 10),
-        'result': 'Tinggi',
-        'score': '80/100',
-        'color': Colors.red,
-      },
-    ];
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(20),
-      itemCount: tests.length,
-      itemBuilder: (context, index) {
-        final test = tests[index];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 15),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(16),
-            leading: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: const Color(0xFF7AD8FE).withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.psychology_outlined, color: test['color']),
-            ),
-            title: Text(
-              test['title'],
-              style: GoogleFonts.kanit(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _futureTests,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+        
+        final tests = snapshot.data ?? [];
+        
+        if (tests.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(height: 4),
+                Icon(Icons.psychology_outlined, size: 60, color: Colors.grey[400]),
+                const SizedBox(height: 16),
                 Text(
-                  DateFormat('dd MMMM yyyy').format(test['date']),
+                  'Belum ada riwayat tes',
                   style: GoogleFonts.kanit(
-                    fontSize: 12,
+                    fontSize: 16,
                     color: Colors.grey[600],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Row(
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(20),
+          itemCount: tests.length,
+          itemBuilder: (context, index) {
+            final test = tests[index];
+            final testDate = DateTime.parse(test['test_date']);
+            final color = _getColorFromString(test['color'] ?? 'orange');
+            
+            return Container(
+              margin: const EdgeInsets.only(bottom: 15),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 6,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                leading: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7AD8FE).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.psychology_outlined, color: color),
+                ),
+                title: Text(
+                  test['test_type'],
+                  style: GoogleFonts.kanit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: test['color'].withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        test['result'],
-                        style: GoogleFonts.kanit(
-                          fontSize: 12,
-                          color: test['color'],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      test['score'],
+                      DateFormat('dd MMMM yyyy').format(testDate),
                       style: GoogleFonts.kanit(
                         fontSize: 12,
                         color: Colors.grey[600],
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            test['result'],
+                            style: GoogleFonts.kanit(
+                              fontSize: 12,
+                              color: color,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          test['score'],
+                          style: GoogleFonts.kanit(
+                            fontSize: 12,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
-            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-            onTap: () {
-              // Navigate to test detail
-            },
-          ),
+                trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                onTap: () {
+                  // Navigate to test detail
+                },
+              ),
+            );
+          },
         );
       },
     );
   }
 
   Widget _buildKonsultasi() {
-    return FutureBuilder<List<Konsultasi>>(
-      future: _futureKonsultasi,
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _futureConsultations,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
+        
         if (snapshot.hasError) {
-          return Center(child: Text('Gagal memuat data konsultasi'));
+          return Center(child: Text('Error: ${snapshot.error}'));
         }
+        
         final consultations = snapshot.data ?? [];
+        
         if (consultations.isEmpty) {
-          return Center(child: Text('Belum ada riwayat konsultasi'));
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.people_alt_outlined, size: 60, color: Colors.grey[400]),
+                const SizedBox(height: 16),
+                Text(
+                  'Belum ada riwayat konsultasi',
+                  style: GoogleFonts.kanit(
+                    fontSize: 16,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+          );
         }
+
         return ListView.builder(
           padding: const EdgeInsets.all(20),
           itemCount: consultations.length,
           itemBuilder: (context, index) {
             final consult = consultations[index];
+            final consultDate = DateTime.parse(consult['consultation_date']);
+            final isCompleted = consult['status'] == 'Selesai';
+            
             return Container(
               margin: const EdgeInsets.only(bottom: 15),
               decoration: BoxDecoration(
@@ -255,7 +318,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   ),
                 ),
                 title: Text(
-                  consult.psikolog?['nama_lengkap'] ?? '-',
+                  consult['psychologist_name'],
                   style: GoogleFonts.kanit(
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
@@ -266,7 +329,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   children: [
                     const SizedBox(height: 4),
                     Text(
-                      '${consult.tglKonsul} • ${consult.jamKonsul}',
+                      '${DateFormat('dd MMMM yyyy').format(consultDate)} • ${consult['consultation_time']}',
                       style: GoogleFonts.kanit(
                         fontSize: 12,
                         color: Colors.grey[600],
@@ -281,20 +344,18 @@ class _RiwayatPageState extends State<RiwayatPage> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                consult.status == 'Selesai'
-                                    ? Colors.green.withOpacity(0.2)
-                                    : Colors.orange.withOpacity(0.2),
+                            color: isCompleted
+                                ? Colors.green.withOpacity(0.2)
+                                : Colors.orange.withOpacity(0.2),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            consult.status ?? 'Dijadwalkan',
+                            consult['status'],
                             style: GoogleFonts.kanit(
                               fontSize: 12,
-                              color:
-                                  consult.status == 'Selesai'
-                                      ? Colors.green
-                                      : Colors.orange,
+                              color: isCompleted
+                                  ? Colors.green
+                                  : Colors.orange,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -316,125 +377,135 @@ class _RiwayatPageState extends State<RiwayatPage> {
   }
 
   Widget _buildPembayaran() {
-    final List<Map<String, dynamic>> payments = [
-      {
-        'service': 'Konsultasi dengan Dr. Sarah',
-        'date': DateTime(2023, 11, 5),
-        'amount': 'Rp 250.000',
-        'status': 'Lunas',
-        'method': 'OVO',
-      },
-      {
-        'service': 'Tes Kesehatan Mental',
-        'date': DateTime(2023, 10, 15),
-        'amount': 'Rp 150.000',
-        'status': 'Lunas',
-        'method': 'Bank Transfer',
-      },
-      {
-        'service': 'Konsultasi dengan Dr. Budi',
-        'date': DateTime(2023, 10, 22),
-        'amount': 'Rp 200.000',
-        'status': 'Dibatalkan',
-        'method': 'Gopay',
-      },
-    ];
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(20),
-      itemCount: payments.length,
-      itemBuilder: (context, index) {
-        final payment = payments[index];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 15),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(16),
-            leading: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: const Color(0xFF7AD8FE).withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.receipt_outlined,
-                color: Color(0xFF7AD8FE),
-              ),
-            ),
-            title: Text(
-              payment['service'],
-              style: GoogleFonts.kanit(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _futurePayments,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+        
+        final payments = snapshot.data ?? [];
+        
+        if (payments.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(height: 4),
+                Icon(Icons.receipt_outlined, size: 60, color: Colors.grey[400]),
+                const SizedBox(height: 16),
                 Text(
-                  DateFormat('dd MMMM yyyy').format(payment['date']),
+                  'Belum ada riwayat pembayaran',
                   style: GoogleFonts.kanit(
-                    fontSize: 12,
+                    fontSize: 16,
                     color: Colors.grey[600],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(
-                      payment['amount'],
-                      style: GoogleFonts.kanit(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            payment['status'] == 'Lunas'
-                                ? Colors.green.withOpacity(0.2)
-                                : Colors.red.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        payment['status'],
-                        style: GoogleFonts.kanit(
-                          fontSize: 12,
-                          color:
-                              payment['status'] == 'Lunas'
-                                  ? Colors.green
-                                  : Colors.red,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ),
               ],
             ),
-            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-            onTap: () {
-              // Navigate to payment detail
-            },
-          ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(20),
+          itemCount: payments.length,
+          itemBuilder: (context, index) {
+            final payment = payments[index];
+            final paymentDate = DateTime.parse(payment['payment_date']);
+            final isPaid = payment['status'] == 'Lunas';
+            
+            return Container(
+              margin: const EdgeInsets.only(bottom: 15),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 6,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                leading: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7AD8FE).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.receipt_outlined,
+                    color: Color(0xFF7AD8FE),
+                  ),
+                ),
+                title: Text(
+                  payment['service'],
+                  style: GoogleFonts.kanit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 4),
+                    Text(
+                      DateFormat('dd MMMM yyyy').format(paymentDate),
+                      style: GoogleFonts.kanit(
+                        fontSize: 12,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          payment['amount'],
+                          style: GoogleFonts.kanit(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isPaid
+                                ? Colors.green.withOpacity(0.2)
+                                : Colors.red.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            payment['status'],
+                            style: GoogleFonts.kanit(
+                              fontSize: 12,
+                              color: isPaid
+                                  ? Colors.green
+                                  : Colors.red,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                onTap: () {
+                  // Navigate to payment detail
+                },
+              ),
+            );
+          },
         );
       },
     );

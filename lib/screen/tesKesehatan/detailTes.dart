@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:harmonease/screen/tesKesehatan/soalTes.dart';
+import '../../screen/tesKesehatan/soalTes.dart';
 
 class DetailTesPage extends StatelessWidget {
   const DetailTesPage({super.key});

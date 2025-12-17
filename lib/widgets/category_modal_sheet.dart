@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../screen/tesKesehatan/viewKategoriTes.dart';
-import '../screen/konsultasi/daftarpsikolog.dart';
-import '../screen/meditasi/meditasi_home.dart';
+// import '../screen/tesKesehatan/viewKategoriTes.dart';
+// import '../screen/konsultasi/daftarpsikolog.dart';
+// import '../screen/meditasi/meditasi_home.dart';
 import '../screen/artikel/artikelKategori.dart';
-import '../screen/podcast/podcastKategori.dart';
-import '../screen/video/videoKategori.dart';
+// import '../screen/podcast/podcastKategori.dart';
+// import '../screen/video/videoKategori.dart';
 import '../screen/artikel/recommendation_page.dart';
 
 class CategoryModalSheet extends StatelessWidget {
@@ -68,37 +68,37 @@ class CategoryModalSheet extends StatelessWidget {
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (5).png',
                     label: 'Tes Kesehatan',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KategoriTesPage())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KategoriTesPage())),
                   ),
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (3).png',
                     label: 'Konsultasi',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DaftarPsikolog())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DaftarPsikolog())),
                   ),
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (2).png',
                     label: 'Meditasi',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MeditasiHomePage())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MeditasiHomePage())),
                   ),
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (4).png',
                     label: 'Artikel',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ArtikelPage())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ArtikelPage())),
                   ),
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (1).png',
                     label: 'Podcast',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DiscoverPage())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DiscoverPage())),
                   ),
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (7).png',
                     label: 'Video',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => VideoKategoriPage())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => VideoKategoriPage())),
                   ),
                   _CategoryItem(
                     imagePath: 'assets/images/kategori (6).png',
                     label: 'Wisata',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecommendationPage())),
+                    // onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecommendationPage())),
                   ),
                 ],
               ),

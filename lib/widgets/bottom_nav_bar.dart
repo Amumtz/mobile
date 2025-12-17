@@ -26,24 +26,24 @@ class BottomNavBar extends StatelessWidget {
         children: [
           _buildBottomNavItem(
             context,
-            iconUrl: 'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Fd1a72f7d-cf4b-4309-b718-0274934e3f8a.png',
+            iconUrl: 'assets/images/icon2.png',
             isActive: currentIndex == 0,
             onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Beranda())),
           ),
           _buildBottomNavItem(
             context,
-            iconUrl: 'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Ff876840a-c4a4-41ae-b2c9-68f6c124ec37.png',
+            iconUrl: 'assets/images/icon.png',
             isActive: currentIndex == 1,
             onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RecommendationPage())),
           ),
           _buildBottomNavItem(
             context,
-            iconUrl: 'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Fcdc176ab-0d0a-4c01-8da3-c0bb4ad5feed.png',
+            iconUrl: 'assets/images/icon3.png',
             isActive: currentIndex == 2,
           ),
           _buildBottomNavItem(
             context,
-            iconUrl: 'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Fd2702d87-6748-4e72-bd4e-4f5147b8cedf.png',
+            iconUrl: 'assets/images/icon4.png',
             isActive: currentIndex == 3,
             onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ProfileScreen())),
           ),
@@ -62,7 +62,7 @@ class BottomNavBar extends StatelessWidget {
           color: isActive ? const Color(0xFF7AD8FE).withOpacity(0.2) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Image.network(
+        child: Image.asset(
           iconUrl,
           width: 24,
           height: 24,

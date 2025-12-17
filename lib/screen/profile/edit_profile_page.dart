@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'profile_screen.dart';
+import '../../database/databaseHelper.dart';
+import '../../service/shared_preferences_service.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -12,15 +13,7 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   final _formKey = GlobalKey<FormState>();
   bool _isEditing = false;
-
-  // Data default user
-  final Map<String, dynamic> _userData = {
-    'name': 'John Doe',
-    'email': 'john.doe@example.com',
-    'phone': '081234567890',
-    'dob': '1990-01-01',
-    'gender': 'Laki-laki'
-  };
+  bool _isLoading = true;
 
   TextEditingController _nameController = TextEditingController();
   TextEditingController _emailController = TextEditingController();
@@ -31,31 +24,98 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void initState() {
     super.initState();
-    // Set nilai default ke controller
-    _nameController.text = _userData['name'];
-    _emailController.text = _userData['email'];
-    _phoneController.text = _userData['phone'];
-    _dobController.text = _userData['dob'];
-    _gender = _userData['gender'];
+    _loadUserData();
   }
 
-  void _updateProfile() {
+  Future<void> _loadUserData() async {
+    try {
+      final userId = await SharedPreferencesService.getUserId();
+      if (userId != null) {
+        final dbHelper = DatabaseHelper();
+        final user = await dbHelper.getUserById(userId);
+
+        if (user != null) {
+          setState(() {
+            _nameController.text = user['name'] ?? '';
+            _emailController.text = user['email'] ?? '';
+            _phoneController.text = user['phone'] ?? '';
+            _dobController.text = user['dob'] ?? '';
+            _gender = user['gender'] ?? 'Laki-laki';
+          });
+        }
+      }
+    } catch (e) {
+      print('Error loading user data: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _updateProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
-      _userData['name'] = _nameController.text;
-      _userData['email'] = _emailController.text;
-      _userData['phone'] = _phoneController.text;
-      _userData['dob'] = _dobController.text;
-      _userData['gender'] = _gender;
-      _isEditing = false;
+      _isLoading = true;
     });
 
+    try {
+      final userId = await SharedPreferencesService.getUserId();
+      if (userId == null) {
+        _showError('User tidak ditemukan');
+        return;
+      }
+
+      final dbHelper = DatabaseHelper();
+      final result = await dbHelper.updateProfile(
+        userId: userId,
+        name: _nameController.text,
+        phone: _phoneController.text,
+        dob: _dobController.text,
+        gender: _gender,
+      );
+
+      if (result == null) {
+        _showError('Gagal memperbarui profil (no response)');
+        return;
+      }
+
+      final success = result['success'] as bool? ?? false;
+      final userData = result['user'] as Map<String, dynamic>?;
+
+      if (success && userData != null) {
+        // Update SharedPreferences
+        await SharedPreferencesService.setUserData(userData);
+        await SharedPreferencesService.setName(_nameController.text);
+        await SharedPreferencesService.setPhone(_phoneController.text);
+
+        setState(() {
+          _isEditing = false;
+        });
+
+        _showSuccess('Profil berhasil diperbarui');
+      } else {
+        _showError(result['message']?.toString() ?? 'Gagal memperbarui profil');
+      }
+    } catch (e) {
+      _showError('Terjadi kesalahan: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Profil berhasil diperbarui'),
-        backgroundColor: Colors.green,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
     );
   }
 
@@ -75,6 +135,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Edit Profil',
+            style: GoogleFonts.kanit(fontSize: 22, fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -177,7 +255,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   _buildFormField(
                     label: 'Email',
                     controller: _emailController,
-                    enabled: _isEditing,
+                    enabled: false, // Email tidak bisa diubah
                     validator: validateEmail,
                   ),
                   const SizedBox(height: 20),
@@ -212,15 +290,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           ),
                           elevation: 2,
                         ),
-                        onPressed: _updateProfile,
-                        child: Text(
-                          'Simpan Perubahan',
-                          style: GoogleFonts.kanit(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white,
-                          ),
-                        ),
+                        onPressed: _isLoading ? null : _updateProfile,
+                        child:
+                            _isLoading
+                                ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                                : Text(
+                                  'Simpan Perubahan',
+                                  style: GoogleFonts.kanit(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white,
+                                  ),
+                                ),
                       ),
                     ),
                 ],
@@ -285,7 +368,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             style: GoogleFonts.kanit(fontSize: 16, color: Colors.black),
             decoration: InputDecoration(
               filled: true,
-              fillColor: Colors.white,
+              fillColor: enabled ? Colors.white : Colors.grey[100],
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,
@@ -346,7 +429,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             value: _gender,
             decoration: InputDecoration(
               filled: true,
-              fillColor: Colors.white,
+              fillColor: _isEditing ? Colors.white : Colors.grey[100],
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,
@@ -367,23 +450,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ),
               ),
             ),
-            items: ['Laki-laki', 'Perempuan']
-                .map(
-                  (label) => DropdownMenuItem(
-                    value: label,
-                    child: Text(
-                      label,
-                      style: GoogleFonts.kanit(
-                        fontSize: 16,
-                        color: Colors.black,
+            items:
+                ['Laki-laki', 'Perempuan']
+                    .map(
+                      (label) => DropdownMenuItem(
+                        value: label,
+                        child: Text(
+                          label,
+                          style: GoogleFonts.kanit(
+                            fontSize: 16,
+                            color: Colors.black,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: _isEditing
-                ? (value) => setState(() => _gender = value)
-                : null,
+                    )
+                    .toList(),
+            onChanged:
+                _isEditing ? (value) => setState(() => _gender = value) : null,
             style: GoogleFonts.kanit(fontSize: 16, color: Colors.black),
             dropdownColor: Colors.white,
             icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF7AD8FE)),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:harmonease/models/psikolog.dart';
-import 'package:harmonease/services/api_service.dart';
+import '../../model/psikolog.dart';
+import '../../service/shared_preferences_service.dart';
 import '../konsultasi/konfirmasi_booking.dart';
 
 class BookingJadwal extends StatefulWidget {
@@ -15,7 +15,6 @@ class BookingJadwal extends StatefulWidget {
 }
 
 class _BookingJadwalState extends State<BookingJadwal> {
-  final ApiService _apiService = ApiService();
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
   int _selectedDuration = 30; // default 30 menit
@@ -163,7 +162,7 @@ class _BookingJadwalState extends State<BookingJadwal> {
       return;
     }
 
-    // Navigasi ke halaman konfirmasi booking, kirim data yang dibutuhkan
+    // Kirim data ke halaman konfirmasi — konfirmasi akan menyimpan ke SQLite
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -172,7 +171,7 @@ class _BookingJadwalState extends State<BookingJadwal> {
               psychologist: widget.psychologist,
               date: _selectedDate!,
               time: _selectedTime!,
-              duration: _selectedDuration, // kirim durasi ke konfirmasi booking
+              duration: _selectedDuration,
             ),
       ),
     );

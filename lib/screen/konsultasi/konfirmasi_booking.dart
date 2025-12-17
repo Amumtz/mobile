@@ -1,10 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../models/psikolog.dart';
+import '../../service/shared_preferences_service.dart';
+import '../../database/databaseHelper.dart';
+import '../../model/psikolog.dart';
 import 'pembayaran_berhasil.dart';
-import '../../services/api_service.dart';
 
 class KonfirmasiBooking extends StatefulWidget {
   final Psychologist psychologist;
@@ -27,6 +28,7 @@ class KonfirmasiBooking extends StatefulWidget {
 class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
   String selectedMethod = 'Bank Transfer';
   String? selectedBank;
+  bool _isProcessing = false;
 
   final List<Map<String, String>> banks = [
     {'name': 'Mandiri', 'icon': 'assets/images/mandiri.png'},
@@ -35,6 +37,83 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
     {'name': 'BNI', 'icon': 'assets/images/bni.png'},
     {'name': 'BSI', 'icon': 'assets/images/bsi.png'},
   ];
+
+  Future<void> _saveKonsultasi() async {
+    setState(() {
+      _isProcessing = true;
+    });
+
+    try {
+      final dbHelper = DatabaseHelper(); // singleton factory
+      final userId = await SharedPreferencesService.getUserId() ?? 0;
+
+      final waktu =
+          '${widget.time.hour.toString().padLeft(2, '0')}:${widget.time.minute.toString().padLeft(2, '0')}';
+
+      final totalHarga =
+          widget.duration == 30
+              ? widget.psychologist.price ~/ 2
+              : widget.psychologist.price;
+
+      // Insert konsultasi (mapped to canonical 'consultations' table via db helper)
+      final konsultasiId = await dbHelper.insertKonsultasi({
+        'user_id': userId,
+        'nama_psikolog': widget.psychologist.name,
+        'spesialisasi': widget.psychologist.specialization,
+        'tanggal': DateFormat('yyyy-MM-dd').format(widget.date),
+        'waktu': waktu,
+        'durasi': widget.duration,
+        'total_harga': totalHarga,
+        'metode': 'Video Call',
+        'status': 'Menunggu Pembayaran',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      if (konsultasiId > 0) {
+        // Insert payment into canonical 'payments' table
+        await dbHelper.insertPembayaran({
+          'user_id': userId,
+          'service': 'Konsultasi dengan ${widget.psychologist.name}',
+          'tanggal_pembayaran': DateTime.now().toIso8601String(),
+          'total_bayar': totalHarga,
+          'status': 'Lunas',
+          'metode_pembayaran': selectedMethod,
+        });
+
+        // Add notification (stored as JSON string list under 'notifications')
+        final now = DateTime.now().toIso8601String();
+        final notifMap = {
+          'title': 'Pembayaran Berhasil',
+          'desc':
+              'Pembayaran untuk konsultasi dengan ${widget.psychologist.name} sebesar Rp $totalHarga telah berhasil.',
+          'time': now,
+        };
+
+        final existing =
+            await SharedPreferencesService.getStringList('notifications') ?? [];
+        existing.insert(0, jsonEncode(notifMap));
+        await SharedPreferencesService.saveStringList(
+          'notifications',
+          existing,
+        );
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const PembayaranBerhasil()),
+        );
+      } else {
+        throw Exception('Gagal menyimpan konsultasi');
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memproses konsultasi: $e')));
+    } finally {
+      setState(() {
+        _isProcessing = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +153,6 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Ringkasan Booking
             Text(
               'Ringkasan Booking',
               style: GoogleFonts.kanit(
@@ -98,7 +176,7 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
               ),
               child: Column(
                 children: [
-                  // Info Psikolog
+                  // Info psikolog & ringkasan (sama seperti sebelumnya)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -111,7 +189,7 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
+                          child: Image.asset(
                             widget.psychologist.imagePath,
                             fit: BoxFit.cover,
                             errorBuilder:
@@ -129,9 +207,7 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Nama psikolog dengan ellipsis
                                 Expanded(
                                   child: Text(
                                     widget.psychologist.name,
@@ -144,7 +220,6 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                // Rating
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
@@ -191,7 +266,6 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
                   const SizedBox(height: 16),
                   const Divider(),
                   const SizedBox(height: 16),
-                  // Detail Jadwal
                   _buildDetailRow('Tanggal', formattedDate),
                   const SizedBox(height: 8),
                   _buildDetailRow('Waktu', formattedTime),
@@ -202,7 +276,6 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
                   const SizedBox(height: 16),
                   const Divider(),
                   const SizedBox(height: 16),
-                  // Total Pembayaran
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -342,31 +415,7 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
           ],
         ),
         child: ElevatedButton(
-          onPressed: () async {
-            try {
-              final apiService = ApiService();
-              String token = await _getToken();
-              String jamKonsul24 =
-                  widget.time.hour.toString().padLeft(2, '0') +
-                  ':' +
-                  widget.time.minute.toString().padLeft(2, '0');
-              await apiService.createKonsultasi(
-                idPsikolog: widget.psychologist.id,
-                tglKonsul: DateFormat('yyyy-MM-dd').format(widget.date),
-                jamKonsul: jamKonsul24,
-              );
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PembayaranBerhasil(),
-                ),
-              );
-            } catch (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Gagal memproses konsultasi: $e')),
-              );
-            }
-          },
+          onPressed: _isProcessing ? null : _saveKonsultasi,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF0077B6),
             shape: RoundedRectangleBorder(
@@ -374,22 +423,20 @@ class _KonfirmasiBookingState extends State<KonfirmasiBooking> {
             ),
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
-          child: Text(
-            'Bayar Sekarang',
-            style: GoogleFonts.kanit(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
+          child:
+              _isProcessing
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : Text(
+                    'Bayar Sekarang',
+                    style: GoogleFonts.kanit(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
         ),
       ),
     );
-  }
-
-  Future<String> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token') ?? '';
   }
 
   Widget _buildDetailRow(String label, String value) {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../beranda/beranda_screen.dart';
-import 'package:harmonease/screen/profile/profile_screen.dart';
-import '../podcast/podcastKategori.dart';
+import '../profile/profile_screen.dart';
+// import '../podcast/podcastKategori.dart';
 
 class RecommendationPage extends StatelessWidget {
   const RecommendationPage({super.key});
@@ -340,10 +340,10 @@ Widget _buildBottomNavigationBar(BuildContext context) {
           iconUrl:
               'https://storage.googleapis.com/codeless-app.appspot.com/uploads%2Fimages%2F0Rvjcy1OR9Q_Wgp2LFGg%2Ff876840a-c4a4-41ae-b2c9-68f6c124ec37.png',
           onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => DiscoverPage()),
-            );
+            // Navigator.push(
+            //   // context,
+            //   // MaterialPageRoute(builder: (context) => DiscoverPage()),
+            // );
           },
         ),
         _buildBottomNavItem(
